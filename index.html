@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Banker's Algorithm — Interactive OS Simulation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <span class="badge">Operating Systems Lab · Deadlock Avoidance</span>
+          <h1>Banker's Algorithm Simulator</h1>
+          <p class="subtitle">
+            Interactive step-by-step simulation of Dijkstra's Safety Algorithm and Resource-Request Algorithm.
+          </p>
+        </div>
+        <button id="toggleIntroBtn" class="btn btn-outline" type="button" aria-expanded="true">
+          Hide Concept Guide
+        </button>
+      </div>
+
+      <!-- Brief Introduction -->
+      <section id="introSection" class="intro-panel">
+        <div class="intro-grid">
+          <div class="intro-card">
+            <h3>What is Banker's Algorithm?</h3>
+            <p>
+              Proposed by Edsger Dijkstra, the <strong>Banker's Algorithm</strong> is a deadlock avoidance algorithm.
+              Like a banker who only lends money if the bank can still satisfy all customers' maximum needs,
+              the OS only grants a resource request if the resulting state remains <strong>Safe</strong>.
+            </p>
+          </div>
+          <div class="intro-card">
+            <h3>Core Data Structures</h3>
+            <ul>
+              <li><strong>Available[m]:</strong> Currently free instances of each resource type.</li>
+              <li><strong>Max[n × m]:</strong> Maximum demand of each process.</li>
+              <li><strong>Allocation[n × m]:</strong> Resources currently held by each process.</li>
+              <li><strong>Need[n × m]:</strong> Remaining demand, computed as <code>Max − Allocation</code>.</li>
+            </ul>
+          </div>
+          <div class="intro-card">
+            <h3>Safety Condition</h3>
+            <p>
+              Start with <code>Work = Available</code> and all <code>Finish[i] = false</code>. Repeatedly find an unfinished
+              process <code>P<sub>i</sub></code> whose <code>Need[i] ≤ Work</code>. Simulate its completion by setting
+              <code>Work = Work + Allocation[i]</code> and <code>Finish[i] = true</code>. If all processes finish,
+              the system is in a <strong>Safe State</strong>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Main Workspace -->
+    <main class="main-grid">
+      <!-- 1. Configuration & Matrices -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>1. System Configuration &amp; Presets</h2>
+            <p class="muted">Choose a preset example or customize process/resource counts and matrix values.</p>
+          </div>
+          <div class="preset-group">
+            <button id="presetSafeBtn" class="btn btn-chip active" type="button">Classic Safe (5×3)</button>
+            <button id="presetUnsafeBtn" class="btn btn-chip" type="button">Unsafe State (5×3)</button>
+            <button id="presetSmallBtn" class="btn btn-chip" type="button">Quick Demo (3×3)</button>
+            <button id="presetRandomBtn" class="btn btn-chip" type="button">Randomize</button>
+          </div>
+        </div>
+
+        <div class="config-bar">
+          <div class="input-pair">
+            <label for="numProcesses">Processes (n)</label>
+            <input id="numProcesses" type="number" min="2" max="8" value="5" />
+          </div>
+          <div class="input-pair">
+            <label for="numResources">Resource Types (m)</label>
+            <input id="numResources" type="number" min="1" max="6" value="3" />
+          </div>
+          <button id="applyDimBtn" class="btn btn-secondary" type="button">Resize Matrices</button>
+          <button id="resetAllBtn" class="btn btn-ghost" type="button">Clear to Zero</button>
+        </div>
+
+        <!-- Available Vector -->
+        <div class="available-strip">
+          <div class="strip-label">
+            <strong>Available Resources Vector</strong>
+            <span class="muted">Free instances before execution</span>
+          </div>
+          <div id="availableInputs" class="vector-inputs"></div>
+        </div>
+
+        <!-- Validation Banner -->
+        <div id="validationAlert" class="alert alert-error hidden"></div>
+
+        <!-- Matrices Grid -->
+        <div class="matrices-wrap">
+          <div class="matrix-box">
+            <div class="matrix-title">
+              <h3>Allocation Matrix</h3>
+              <span class="pill">Currently Held</span>
+            </div>
+            <div class="table-scroll">
+              <table id="allocationTable" class="matrix-table"></table>
+            </div>
+          </div>
+
+          <div class="matrix-box">
+            <div class="matrix-title">
+              <h3>Max Matrix</h3>
+              <span class="pill">Maximum Claim</span>
+            </div>
+            <div class="table-scroll">
+              <table id="maxTable" class="matrix-table"></table>
+            </div>
+          </div>
+
+          <div class="matrix-box">
+            <div class="matrix-title">
+              <h3>Need Matrix</h3>
+              <span class="pill pill-accent">Auto: Max − Alloc</span>
+            </div>
+            <div class="table-scroll">
+              <table id="needTable" class="matrix-table"></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Execution Controls -->
+        <div class="action-bar">
+          <div class="primary-actions">
+            <button id="runSafetyBtn" class="btn btn-primary" type="button">
+              ▶ Run Safety Algorithm
+            </button>
+            <button id="stepPrevBtn" class="btn btn-outline" type="button" disabled>
+              ◀ Prev Step
+            </button>
+            <button id="stepNextBtn" class="btn btn-outline" type="button" disabled>
+              Next Step ▶
+            </button>
+            <button id="autoPlayBtn" class="btn btn-secondary" type="button" disabled>
+              Auto-Play
+            </button>
+            <button id="jumpEndBtn" class="btn btn-ghost" type="button" disabled>
+              Jump to Result
+            </button>
+          </div>
+          <div class="speed-control">
+            <label for="speedRange">Speed</label>
+            <input id="speedRange" type="range" min="250" max="1800" step="50" value="900" />
+            <span id="speedLabel">0.9s</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Step-by-Step Visualization & Result -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>2. Step-by-Step Execution &amp; Safe Sequence</h2>
+            <p class="muted">Watch how the Work vector grows as each eligible process finishes and releases resources.</p>
+          </div>
+          <div id="stepCounter" class="step-counter">Ready to simulate</div>
+        </div>
+
+        <!-- Final / Live Status Banner -->
+        <div id="resultBanner" class="result-banner result-idle">
+          <div class="result-icon" id="resultIcon">●</div>
+          <div class="result-text">
+            <strong id="resultTitle">Click "Run Safety Algorithm" to start</strong>
+            <p id="resultSubtitle">Use Next Step or Auto-Play to inspect each Need ≤ Work comparison.</p>
+          </div>
+        </div>
+
+        <!-- Live Work Vector & Safe Sequence Pipeline -->
+        <div class="live-dashboard">
+          <div class="dash-box">
+            <div class="dash-label">Current Work Vector (Available Pool)</div>
+            <div id="workVectorDisplay" class="vector-badges"></div>
+          </div>
+          <div class="dash-box">
+            <div class="dash-label">Safe Sequence Built So Far</div>
+            <div id="safeSequenceDisplay" class="sequence-chain">
+              <span class="muted">No processes completed yet</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Process Status Cards -->
+        <div class="process-strip-wrap">
+          <div class="dash-label">Process States</div>
+          <div id="processCards" class="process-cards"></div>
+        </div>
+
+        <!-- Step-by-Step Trace Table -->
+        <div class="trace-section">
+          <div class="matrix-title">
+            <h3>Execution Trace Log</h3>
+            <span id="traceSummary" class="pill">0 steps recorded</span>
+          </div>
+          <div class="table-scroll trace-scroll">
+            <table class="trace-table">
+              <thead>
+                <tr>
+                  <th>Step</th>
+                  <th>Process</th>
+                  <th>Need[i]</th>
+                  <th>Work</th>
+                  <th>Condition (Need ≤ Work)</th>
+                  <th>Updated Work</th>
+                </tr>
+              </thead>
+              <tbody id="traceBody">
+                <tr class="empty-row">
+                  <td colspan="6">Run the simulation to view the step-by-step execution trace.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Resource Request Simulator -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>3. Resource-Request Algorithm (Interactive Test)</h2>
+            <p class="muted">
+              Simulate a dynamic resource request from any process to verify whether granting it keeps the system safe.
+            </p>
+          </div>
+        </div>
+
+        <div class="request-bar">
+          <div class="input-pair">
+            <label for="reqProcessSelect">Requesting Process</label>
+            <select id="reqProcessSelect"></select>
+          </div>
+          <div class="request-vector-wrap">
+            <span class="req-label">Request Vector</span>
+            <div id="requestInputs" class="vector-inputs"></div>
+          </div>
+          <button id="checkRequestBtn" class="btn btn-primary" type="button">
+            Test Resource Request
+          </button>
+        </div>
+
+        <div id="requestOutcome" class="request-outcome hidden"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Banker's Algorithm Simulation · Built with HTML, CSS &amp; JavaScript</p>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
